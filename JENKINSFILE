@@ -1,5 +1,7 @@
 pipeline {
-    agent any
+    agent {
+        label 'linux'
+    } 
     stages {
         stage('get code') {
             steps {
@@ -33,12 +35,16 @@ pipeline {
                 stage('Service') {
                     steps {
                         sh '''
+                         # Descargar wiremock al directorio de trabajo actual
+                        curl -L -o wiremock-standalone-3.13.2.jar \
+                        https://repo1.maven.org/maven2/org/wiremock/wiremock-standalone/3.13.2/wiremock-standalone-3.13.2.jar
+                        
                         export PYTHONPATH="$WORKSPACE"
                         export FLASK_APP=app/api.py
                         export FLASK_DEBUG=1
                         python3 -m flask run --port 5000 &
                         FLASK_PID=$!
-                        java -jar /Users/admin/Desktop/jenkins/wiremock-standalone-3.13.2.jar --port 9090 --root-dir "$WORKSPACE/test/wiremock" &
+                        java -jar wiremock-standalone-3.13.2.jar --port 9090 --root-dir "$WORKSPACE/test/wiremock" &
                         WIREMOCK_PID=$!
                         sleep 10
                         python3 -m pytest --junitxml=result-rest.xml test/rest
