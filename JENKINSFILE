@@ -1,11 +1,11 @@
 pipeline {
-    agent {
-        label 'linux'
-    } 
+    agent none 
     stages {
         stage('get code') {
+            agent {label 'linux'}
             steps {
                 git branch: 'main', url: 'https://github.com/MarioAran/CP1-A.git'
+                stash name: 'source', includes: '**/*', excludes: '**/.git/**'
             }
         }
         stage('build') {
@@ -13,32 +13,30 @@ pipeline {
                 echo 'esto es python, no se compila'
             }
         }
-        stage('dependences') {
-            steps {
-                sh '''
-                export PYTHONPATH="$WORKSPACE"
-                python3 -m pip install pytest --user
-                python3 -m pip install flask --user
-                '''
-            }
-        }
         stage('test') {
             parallel {
                 stage('unit') {
+                    agent { label 'Agent1' }
                     steps {
+                        unstash 'source'
                         sh '''
+                        python3 -m pip install pytest --user
                         export PYTHONPATH="$WORKSPACE"
                         python3 -m pytest --junitxml=result-unit.xml test/unit
                         '''
+                        stash name: 'result-unit', includes: 'result-unit.xml'
+
                     }
                 }
                 stage('Service') {
+                    agent { label 'Agent2' }
                     steps {
+                        unstash 'source'
                         sh '''
                          # Descargar wiremock al directorio de trabajo actual
                         curl -L -o wiremock-standalone-3.13.2.jar \
                         https://repo1.maven.org/maven2/org/wiremock/wiremock-standalone/3.13.2/wiremock-standalone-3.13.2.jar
-                        
+                        python3 -m pip install flask --user
                         export PYTHONPATH="$WORKSPACE"
                         export FLASK_APP=app/api.py
                         export FLASK_DEBUG=1
@@ -50,17 +48,23 @@ pipeline {
                         python3 -m pytest --junitxml=result-rest.xml test/rest
                         kill $FLASK_PID $WIREMOCK_PID 2>/dev/null || true
                         '''
+                        stash name: 'result-rest', includes: 'result-rest.xml'
+
                     }
                 }
             }
         }
         stage('result') {
+            agent { label 'linux' }
             steps {
+                unstash 'result-unit'
                 junit 'result-unit.xml'
             }
         }
         stage('result-rest') {
+            agent { label 'linux' }
             steps {
+                unstash 'result-rest'
                 junit 'result-rest.xml'
             }
         }
