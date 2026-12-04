@@ -1,59 +1,62 @@
 pipeline {
     agent any
-
-     stages {
-        stage('Get Code') {
+    stages {
+        stage('get code') {
             steps {
-                // Obtener código del repo
-                git 'https://github.com/MarioAran/CP1-A.git'
+                git branch: 'main', url: 'https://github.com/MarioAran/CP1-A.git'
             }
         }
-
-    stage('Build') {
-        steps {
-            echo 'Eyyyy, esto es Python. No hay que compilar nada!!!'
-	    echo WORKSPACE
-	    bat 'dir'
+        stage('build') {
+            steps {
+                echo 'esto es python, no se compila'
+            }
         }
-    }
-
-    stage('Tests')
-    {
-        parallel {
-
-            stage('Unit') {
-                steps {
-                    catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                        bat '''
-                                set PYTHONPATH=%WORKSPACE%
-                                pytest --junitxml=result-unit.xml test\\unit
+        stage('dependences') {
+            steps {
+                sh '''
+                export PYTHONPATH="$WORKSPACE"
+                python3 -m pip install pytest --user
+                python3 -m pip install flask --user
+                '''
+            }
+        }
+        stage('test') {
+            parallel {
+                stage('unit') {
+                    steps {
+                        sh '''
+                        export PYTHONPATH="$WORKSPACE"
+                        python3 -m pytest --junitxml=result-unit.xml test/unit
+                        '''
+                    }
+                }
+                stage('Service') {
+                    steps {
+                        sh '''
+                        export PYTHONPATH="$WORKSPACE"
+                        export FLASK_APP=app/api.py
+                        export FLASK_DEBUG=1
+                        python3 -m flask run --port 5000 &
+                        FLASK_PID=$!
+                        java -jar /Users/admin/Desktop/jenkins/wiremock-standalone-3.13.2.jar --port 9090 --root-dir "$WORKSPACE/test/wiremock" &
+                        WIREMOCK_PID=$!
+                        sleep 10
+                        python3 -m pytest --junitxml=result-rest.xml test/rest
+                        kill $FLASK_PID $WIREMOCK_PID 2>/dev/null || true
                         '''
                     }
                 }
             }
-            
-            stage('Rest') {
-                steps {
-                    bat '''
-                        set FLASK_APP=app\\api.py
-                        set FLASK_ENV=development
-                        start flask run
-                        start java -jar C:\\Unir\\Ejercicios\\wiremock\\wiremock-jre8-standalone-2.28.0.jar --port 9090 --root-dir test\\wiremock
-
-						ping 127.0.0.1 -n 5
-
-                        set PYTHONPATH=%WORKSPACE%
-                        pytest --junitxml=result-rest.xml test\\rest
-                    '''
-                }    
-            }    
+        }
+        stage('result') {
+            steps {
+                junit 'result-unit.xml'
+            }
+        }
+        stage('result-rest') {
+            steps {
+                junit 'result-rest.xml'
+            }
         }
     }
-    
-    stage ('Results') {
-        steps {
-            junit 'result*.xml'
-        }
-    }
-  }
 }
