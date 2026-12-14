@@ -5,6 +5,7 @@ pipeline {
             agent {label 'linux'}
             steps {
                 git branch: 'main', url: 'https://github.com/MarioAran/CP1-A.git'
+                gitTool: 'git-linux'
                 stash name: 'source', includes: '**/*', excludes: '**/.git/**'
             }
         }
