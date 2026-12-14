@@ -6,6 +6,9 @@ pipeline {
     stages {
         stage('get code') {
             agent {label 'linux'}
+        tools {
+                git 'git-linux'   // El nombre debe coincidir con el Name en Global Tool Configuration
+            }
             steps {
                 git branch: 'main', url: 'https://github.com/MarioAran/CP1-A.git'
                 stash name: 'source', includes: '**/*', excludes: '**/.git/**'
