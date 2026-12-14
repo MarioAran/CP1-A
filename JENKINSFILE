@@ -40,6 +40,8 @@ pipeline {
                         curl -L -o wiremock-standalone-3.13.2.jar \
                         https://repo1.maven.org/maven2/org/wiremock/wiremock-standalone/3.13.2/wiremock-standalone-3.13.2.jar
                         python3 -m pip install flask --user
+                        python3 -m pip install pytest --user
+
                         export PYTHONPATH="$WORKSPACE"
                         export FLASK_APP=app/api.py
                         export FLASK_DEBUG=1
